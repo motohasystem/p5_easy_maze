@@ -14,6 +14,7 @@ export class SearchWithBreadthFirst extends AbstractStage {
     maze: Maze   // 迷路本体
     resolve: Maze // 探索結果を書き込む
     next_lkup: Point[]
+    depth: number   // これまでにしたたし算の回数
 
     constructor(p: p5, panel_size: number, outline: number = 10, start: Point, finish: Point, maze: Maze) {
         super(p, panel_size, outline)
@@ -25,6 +26,7 @@ export class SearchWithBreadthFirst extends AbstractStage {
         this.maze = maze
         this.resolve = new Maze(maze.width, maze.height)
         this.resolve.init(-1)    // -1を敷き詰めた配列を作成する
+        this.depth = 0
     }
 
     get_stage(): StageFunc {
@@ -53,6 +55,7 @@ export class SearchWithBreadthFirst extends AbstractStage {
                 }
             }
             this.next_lkup = newNextLkup
+            this.depth++
 
             if (this.next_lkup.length == 0) {
                 return true

@@ -9,12 +9,14 @@ export class PaintShortestPath extends AbstractStage {
     start: Point
     finish: Point
     resolve: Maze
+    steps: number   // これまでに進んだマスの数
 
     constructor(p: p5, panel_size: number, outline: number, resolve: Maze, start: Point, finish: Point) {
         super(p, panel_size, outline)
         this.start = start
         this.finish = finish
         this.resolve = resolve
+        this.steps = 0
     }
 
     get_stage(): StageFunc {
@@ -24,6 +26,7 @@ export class PaintShortestPath extends AbstractStage {
         return (m: Maze, p: p5) => {
             foot_count = this.resolve.point(location) - 1
             location = this.lookup_path(foot_count, location)
+            this.steps++
             if (location.equal(this.finish)) {
                 this.mark(p, "G", location, CONST.COLOR_FINISHED)
                 // this.mark(p, "G", location, "red")

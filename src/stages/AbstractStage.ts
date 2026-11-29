@@ -33,12 +33,12 @@ export class AbstractStage {
      * @param panel_x 
      * @param panel_y 
      */
-    text(char: string, point: Point) {
+    text(char: string, point: Point, color: string = CONST.COLOR_DEFAULT_CHAR) {
         const start = new Point()
         start.x = point.x * this.panel_size + this.buffer
         start.y = point.y * this.panel_size + this.buffer
 
-        this.draw_char(char, start)
+        this.draw_char(char, start, color)
     }
 
     /**

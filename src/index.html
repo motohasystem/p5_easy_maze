@@ -8,58 +8,525 @@
         <!-- Parcelのv2系ではスクリプトの読み込みにtype="module"の指定が必要です -->
         <script src="main.ts" type="module"></script>
         <style>
+            :root {
+                --bg: #faf6ee;
+                --surface: #ffffff;
+                --text: #2b2b2b;
+                --muted: #6b6b6b;
+                --line: #e4dccb;
+                --accent: #2e8b57;          /* ボタン・選択中のタブ */
+                --accent-strong: #246f45;
+                --accent-soft: #e3f2e9;
+                --pause: #d9534f;
+                --tile-board: #f3e8d6;      /* constants.ts の色とそろえる */
+                --tile-column: #d0a727;
+                --tile-wall: #667572;
+                --radius: 12px;
+            }
+
+            * { box-sizing: border-box; }
+
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--text);
+                font-family: "BIZ UDPGothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", sans-serif;
+                font-size: 17px;
+                line-height: 1.6;
+            }
+
+            header {
+                padding: 20px 24px 8px;
+            }
+
+            h1 {
+                margin: 0;
+                font-size: 26px;
+            }
+
+            /* タブ */
+            .tabs {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                padding: 12px 24px 0;
+            }
+
+            .tab {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 10px 18px;
+                border: 2px solid var(--line);
+                border-radius: var(--radius);
+                background: var(--surface);
+                color: var(--text);
+                font: inherit;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .tab:hover { border-color: var(--accent); }
+
+            .tab.is-active {
+                border-color: var(--accent);
+                background: var(--accent);
+                color: #fff;
+            }
+
+            .tab-num {
+                display: inline-grid;
+                place-items: center;
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: var(--accent-soft);
+                color: var(--accent-strong);
+            }
+
+            .tab.is-active .tab-num {
+                background: #fff;
+            }
+
+            /* 操作パネルとキャンバスを横に並べる（せまい画面では縦に並べる） */
+            .layout {
+                display: grid;
+                grid-template-columns: minmax(280px, 360px) 1fr;
+                gap: 20px;
+                padding: 16px 24px 32px;
+                align-items: start;
+            }
+
+            @media (max-width: 860px) {
+                .layout { grid-template-columns: 1fr; padding: 12px 16px 24px; }
+                header, .tabs { padding-left: 16px; padding-right: 16px; }
+            }
+
+            .panel {
+                background: var(--surface);
+                border: 1px solid var(--line);
+                border-radius: var(--radius);
+                padding: 18px;
+            }
+
+            .panel h2 {
+                margin: 0 0 6px;
+                font-size: 20px;
+            }
+
+            .lead {
+                margin: 0 0 14px;
+                color: var(--muted);
+            }
+
+            .section {
+                margin-top: 16px;
+                padding-top: 14px;
+                border-top: 1px dashed var(--line);
+            }
+
+            .section-title {
+                margin: 0 0 8px;
+                font-size: 15px;
+                color: var(--muted);
+            }
+
+            /* サイコロのルール表 */
+            .rule {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 15px;
+            }
+
+            .rule th, .rule td {
+                padding: 4px 6px;
+                border-bottom: 1px solid var(--line);
+                text-align: left;
+            }
+
+            .rule th { white-space: nowrap; }
+
+            .dice-rule {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 15px;
+            }
+
+            .dice-rule th, .dice-rule td {
+                padding: 4px 2px;
+                border-bottom: 1px solid var(--line);
+            }
+
+            .dice-rule th {
+                text-align: left;
+                white-space: nowrap;
+                font-size: 13px;
+            }
+
+            .dice-rule td {
+                width: 12%;
+                text-align: center;
+                font-size: 18px;
+                font-weight: bold;
+            }
+
+            .dice-rule tr:first-child td {
+                font-size: 15px;
+                color: var(--muted);
+            }
+
+            /* サイコロをふる人の切りかえ */
+            .segmented {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                border: 2px solid var(--accent);
+                border-radius: 8px;
+                overflow: hidden;
+            }
+
+            .segmented label {
+                cursor: pointer;
+            }
+
+            .segmented input {
+                position: absolute;
+                opacity: 0;
+            }
+
+            .segmented span {
+                display: block;
+                padding: 8px;
+                text-align: center;
+                font-weight: bold;
+                color: var(--accent-strong);
+            }
+
+            .segmented input:checked + span {
+                background: var(--accent);
+                color: #fff;
+            }
+
+            .segmented input:focus-visible + span {
+                outline: 3px solid var(--accent-strong);
+                outline-offset: -3px;
+            }
+
+            /* サイコロ入力 */
+            .dice-current {
+                margin: 0 0 10px;
+                font-weight: bold;
+            }
+
+            .dice-buttons {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            .dice-btn {
+                padding: 10px 0;
+                border: 2px solid var(--text);
+                border-radius: 10px;
+                background: var(--surface);
+                color: var(--text);
+                font: inherit;
+                font-size: 28px;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .dice-btn:hover { background: var(--accent-soft); }
+
+            .dice-btn:disabled {
+                border-color: #c9c9c9;
+                color: #c9c9c9;
+                background: var(--surface);
+                cursor: not-allowed;
+            }
+
+            .dice-feedback {
+                min-height: 1.6em;
+                margin: 12px 0 0;
+                font-size: 18px;
+                font-weight: bold;
+                color: var(--accent-strong);
+            }
+
+            /* 入力欄 */
+            .fields {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px 14px;
+            }
+
+            .fields label {
+                display: flex;
+                flex-direction: column;
+                font-size: 14px;
+                color: var(--muted);
+            }
+
             .textfield {
-                width:48px;
-                padding:7px;
-                font-size: large;
-            }
-
-            .labels {
-                margin-left:40px;
-            }
-
-            .forms {
-                margin-bottom: 15px;
-                font-size:large;
-            }
-
-            .button {
-                padding:7px;
-                font-size: large;
-            }
-            .button {
-                background-color: #4CAF50; /* 緑色の背景 */
-                color: white; /* 白色の文字 */
-                border: none; /* 枠線なし */
-                border-radius: 4px; /* 角を丸く */
-                cursor: pointer; /* カーソルをポインターに */
-                transition: background-color 0.3s; /* 背景色の変化にアニメーションを追加 */
-            }
-
-            .button:hover {
-                background-color: #45a049; /* ホバー時の背景色 */
-            }
-
-            .textfield {
-                border: 1px solid #ccc; /* 薄いグレーの枠線 */
-                border-radius: 4px; /* 角を丸く */
-                box-sizing: border-box; /* ボックスサイズを調整 */
-                transition: border-color 0.3s; /* 枠線色の変化にアニメーションを追加 */
+                width: 80px;
+                padding: 6px 8px;
+                border: 1px solid #ccc;
+                border-radius: 6px;
+                font: inherit;
+                color: var(--text);
             }
 
             .textfield:focus {
-                border-color: #4CAF50; /* フォーカス時の枠線色 */
-                outline: none; /* デフォルトのアウトラインを削除 */
+                border-color: var(--accent);
+                outline: none;
+            }
+
+            /* ボタン */
+            .btn {
+                padding: 10px 16px;
+                border: none;
+                border-radius: 8px;
+                background: var(--accent);
+                color: #fff;
+                font: inherit;
+                font-weight: bold;
+                cursor: pointer;
+            }
+
+            .btn:hover { background: var(--accent-strong); }
+
+            .btn:disabled {
+                background: #c9c9c9;
+                cursor: not-allowed;
+            }
+
+            .btn.secondary {
+                background: var(--surface);
+                color: var(--accent-strong);
+                border: 2px solid var(--accent);
+            }
+
+            .btn.secondary:hover { background: var(--accent-soft); }
+
+            .btn.secondary:disabled {
+                border-color: #c9c9c9;
+                color: #9b9b9b;
+                background: var(--surface);
+            }
+
+            .btn.is-playing { background: var(--pause); }
+
+            .btn-wide { width: 100%; margin-top: 12px; }
+
+            .player-buttons {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+
+            .speed {
+                display: block;
+                margin-top: 12px;
+            }
+
+            .speed input {
+                width: 100%;
+                accent-color: var(--accent);
+            }
+
+            .speed output {
+                font-weight: bold;
+            }
+
+            .hint {
+                margin: 10px 0 0;
+                font-size: 14px;
+                color: var(--muted);
+            }
+
+            .notice {
+                margin: 12px 0 0;
+                padding: 8px 10px;
+                border-radius: 8px;
+                background: #fff4d6;
+                font-size: 14px;
+            }
+
+            /* キャンバスの周り */
+            .stage-area {
+                min-width: 0;
+            }
+
+            .status {
+                min-height: 1.6em;
+                margin: 0 0 10px;
+                font-size: 18px;
+                font-weight: bold;
+            }
+
+            .canvas-box canvas {
+                display: block;
+                max-width: 100%;
+                height: auto !important;
+                border-radius: 6px;
+                cursor: pointer;
+            }
+
+            .canvas-box:empty {
+                display: grid;
+                place-items: center;
+                min-height: 320px;
+                border: 2px dashed var(--line);
+                border-radius: var(--radius);
+                color: var(--muted);
+                text-align: center;
+                padding: 16px;
+            }
+
+            .canvas-box:empty::before {
+                content: attr(data-placeholder);
+            }
+
+            .canvas-box[hidden] { display: none; }
+
+            .swatch {
+                display: inline-block;
+                width: 14px;
+                height: 14px;
+                margin-right: 4px;
+                border-radius: 3px;
+                vertical-align: -2px;
             }
         </style>
     </head>
     <body>
-        <h1>棒倒し法で迷路を描く</h1>
-        <div class="forms">
-            <input type="button" value="run" class="button" id="button_run"/>
-            <span class="labels">よこ: <input class="textfield" id="maze_width" type="number" value="11" style="width: 80px;"/></span>
-            <span class="labels">たて: <input class="textfield" id="maze_height" type="number" value="11" style="width: 80px;"/></span>
-            <span class="labels">マスの大きさ: <input class="textfield" id="maze_boxsize" type="number" value="50" style="width: 80px;"/></span>
-        </div>
+        <header>
+            <h1>棒倒し法で迷路をつくって、たし算でとこう</h1>
+        </header>
+
+        <nav class="tabs" role="tablist">
+            <button class="tab" data-tab="build" role="tab"><span class="tab-num">1</span>棒たおしで迷路をつくる</button>
+            <button class="tab" data-tab="search" role="tab"><span class="tab-num">2</span>たし算でゴールまでの道をさがす</button>
+            <button class="tab" data-tab="computer" role="tab"><span class="tab-num">3</span>コンピューターにまかせる</button>
+        </nav>
+
+        <main class="layout">
+            <div>
+                <!-- ① 棒たおし -->
+                <section class="panel" data-panel="build">
+                    <h2>棒たおしで迷路をつくる</h2>
+                    <p class="lead">サイコロをふって、下の段から柱を1本ずつたおそう。</p>
+
+                    <table class="dice-rule">
+                        <tr><th>サイコロの目</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td></tr>
+                        <tr><th>いちばん下の段</th><td>←</td><td>↑</td><td>→</td><td>↓</td><td>×</td><td>×</td></tr>
+                        <tr><th>2段目から上</th><td>←</td><td>↑</td><td>→</td><td>←</td><td>↑</td><td>→</td></tr>
+                    </table>
+                    <p class="hint">× と、たおす先がもう壁のときは、ふりなおし。</p>
+
+                    <div class="section">
+                        <p class="section-title">サイコロをふるのは</p>
+                        <div class="segmented">
+                            <label><input type="radio" name="dice_mode" id="dice_by_computer" checked/><span>コンピューター</span></label>
+                            <label><input type="radio" name="dice_mode" id="dice_by_hand"/><span>じぶんでふる</span></label>
+                        </div>
+                    </div>
+
+                    <div class="section">
+                        <p class="section-title">迷路の大きさ</p>
+                        <div class="fields">
+                            <label>よこ<input class="textfield" id="build_width" type="number" value="11" min="3"/></label>
+                            <label>たて<input class="textfield" id="build_height" type="number" value="11" min="3"/></label>
+                            <label>マスの大きさ<input class="textfield" id="build_boxsize" type="number" value="50" min="10"/></label>
+                        </div>
+                        <button class="btn btn-wide" id="build_new">柱を立てる（新しい迷路）</button>
+                    </div>
+
+                    <div class="section" id="player_build">
+                        <p class="section-title">すすめかた（1回 = サイコロを1回ふる）</p>
+                        <div class="player-buttons">
+                            <button class="btn js-play">▶ じどう</button>
+                            <button class="btn secondary js-step">1回すすめる</button>
+                        </div>
+                        <label class="speed">はやさ: <output class="js-speed-label"></output>
+                            <input class="js-speed" type="range" min="0.5" max="10" step="0.5" value="2"/>
+                        </label>
+                        <p class="hint">キャンバスをクリック、またはスペースキーでも1回すすみます。</p>
+                    </div>
+
+                    <div class="section" id="dice_input" hidden>
+                        <p class="section-title">ふったサイコロの目をおしてね</p>
+                        <p class="dice-current"><span class="swatch" style="background:#ff8a3d"></span><span id="dice_current"></span></p>
+                        <div class="dice-buttons">
+                            <button class="dice-btn" data-dice="1">1</button>
+                            <button class="dice-btn" data-dice="2">2</button>
+                            <button class="dice-btn" data-dice="3">3</button>
+                            <button class="dice-btn" data-dice="4">4</button>
+                            <button class="dice-btn" data-dice="5">5</button>
+                            <button class="dice-btn" data-dice="6">6</button>
+                        </div>
+                        <p class="dice-feedback" id="dice_feedback" aria-live="polite"></p>
+                        <button class="btn secondary btn-wide" id="dice_undo">↩ 1つもどす</button>
+                        <p class="hint">キーボードの 1〜6 でも入力できます（Backspace で1つもどす）。</p>
+                    </div>
+
+                    <p class="notice" id="build_notice" hidden>この迷路は②でつかっています。新しい迷路をつくるときは「柱を立てる」をおしてね。</p>
+                </section>
+
+                <!-- ② 幅優先探索 -->
+                <section class="panel" data-panel="search" hidden>
+                    <h2>たし算でゴールまでの道をさがす</h2>
+                    <p class="lead">①でつくった迷路をつかいます。ゴールを 0 にして、となりの通路に「+1」した数を書いていこう。数がスタートにとどいたら、数を小さくなるほうへたどるとゴールまでの一番みじかい道になるよ。</p>
+
+                    <table class="rule">
+                        <tr><th><span class="swatch" style="background:#99ff99"></span>S・G</th><td>スタートとゴール</td></tr>
+                        <tr><th><span class="swatch" style="background:#9999ff"></span>青</th><td>見つかった一番みじかい道</td></tr>
+                    </table>
+
+                    <button class="btn secondary btn-wide" id="search_restart">たし算をはじめからやりなおす</button>
+
+                    <div class="section" id="player_search">
+                        <p class="section-title">すすめかた（1回 = たし算を1回）</p>
+                        <div class="player-buttons">
+                            <button class="btn js-play">▶ じどう</button>
+                            <button class="btn secondary js-step">1回すすめる</button>
+                        </div>
+                        <label class="speed">はやさ: <output class="js-speed-label"></output>
+                            <input class="js-speed" type="range" min="0.5" max="10" step="0.5" value="1"/>
+                        </label>
+                        <p class="hint">キャンバスをクリック、またはスペースキーでも1回すすみます。</p>
+                    </div>
+                </section>
+
+                <!-- ③ コンピューター -->
+                <section class="panel" data-panel="computer" hidden>
+                    <h2>コンピューターにまかせる</h2>
+                    <p class="lead">クリックするたびに、迷路をつくる → たし算をする → 最短ルートをぬる、の順にコンピューターがやります。はやさを右いっぱいにすると全力です。</p>
+
+                    <div class="section">
+                        <p class="section-title">迷路の大きさ</p>
+                        <div class="fields">
+                            <label>よこ<input class="textfield" id="computer_width" type="number" value="41" min="3"/></label>
+                            <label>たて<input class="textfield" id="computer_height" type="number" value="31" min="3"/></label>
+                            <label>マスの大きさ<input class="textfield" id="computer_boxsize" type="number" value="18" min="4"/></label>
+                        </div>
+                        <button class="btn btn-wide" id="computer_start">柱を立てる（新しい迷路）</button>
+                    </div>
+
+                    <div class="section" id="player_computer">
+                        <button class="btn btn-wide js-play">▶ 迷路をつくる</button>
+                        <label class="speed">はやさ: <output class="js-speed-label"></output>
+                            <input class="js-speed" type="range" min="0" max="100" step="1" value="60"/>
+                        </label>
+                        <p class="hint">キャンバスをクリック、またはスペースキーでも次へすすみます（うごいているときはとまります）。</p>
+                    </div>
+                </section>
+            </div>
+
+            <div class="stage-area">
+                <p class="status" id="status" aria-live="polite"></p>
+                <div class="canvas-box" id="canvas_main" data-placeholder="「柱を立てる」をおすと、迷路のじゅんびができます"></div>
+                <div class="canvas-box" id="canvas_computer" data-placeholder="「柱を立てる」をおすと、迷路のじゅんびができます" hidden></div>
+            </div>
+        </main>
     </body>
 </html>
